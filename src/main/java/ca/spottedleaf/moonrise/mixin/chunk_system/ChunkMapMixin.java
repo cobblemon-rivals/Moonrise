@@ -52,6 +52,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.io.IOException;
 import java.io.Writer;
 import java.nio.file.Path;
@@ -431,8 +432,15 @@ abstract class ChunkMapMixin extends ChunkStorage implements ChunkSystemChunkMap
      * @author Spottedleaf
      * @see NewChunkHolder#save(boolean)
      */
-    @Overwrite
-    public boolean save(final ChunkAccess chunk) {
+    // inject to avoid conflicting with other mods' injections here (Architectury's ChunkEvent.SAVE_DATA, which is
+    // fired from PlatformHooks#chunkSyncSave instead)
+    @Inject(
+        method = "save",
+        at = @At(
+            value = "HEAD"
+        )
+    )
+    private void clobberSave(final ChunkAccess chunk, final CallbackInfoReturnable<Boolean> cir) {
         throw new UnsupportedOperationException();
     }
 

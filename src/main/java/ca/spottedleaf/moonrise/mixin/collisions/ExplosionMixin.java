@@ -30,9 +30,11 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -347,8 +349,18 @@ abstract class ExplosionMixin {
      * @reason Rewrite ray casting and seen fraction calculation for performance
      * @author Spottedleaf
      */
-    @Overwrite
-    public void explode() {
+    // inject and cancel instead of overwriting, so that other mods' injections into the vanilla body (such as
+    // Architectury's ExplosionEvent.DETONATE hook) can still apply. They never run; platform hooks fire their events.
+    @Inject(
+        method = "explode",
+        at = @At(
+            value = "HEAD"
+        ),
+        cancellable = true
+    )
+    private void moonrise$explode(final CallbackInfo ci) {
+        ci.cancel();
+
         this.level.gameEvent(this.source, GameEvent.EXPLODE, new Vec3(this.x, this.y, this.z));
 
         this.blockCache = new Long2ObjectOpenHashMap<>();

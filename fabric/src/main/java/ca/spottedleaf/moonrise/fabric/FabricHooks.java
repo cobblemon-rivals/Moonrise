@@ -25,6 +25,9 @@ import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.List;
 import java.util.function.Predicate;
 
@@ -70,6 +73,79 @@ public final class FabricHooks implements PlatformHooks {
     @Override
     public void onExplosion(final Level world, final Explosion explosion, final List<Entity> possiblyAffecting, final double diameter) {
         ON_EXPLOSION_DETONATE.invoker().onExplosion(world, explosion, possiblyAffecting, diameter);
+        if (ArchitecturyCompat.DETONATE != null) {
+            try {
+                ArchitecturyCompat.DETONATE.invokeExact(world, explosion, possiblyAffecting);
+            } catch (final RuntimeException | Error ex) {
+                throw ex;
+            } catch (final Throwable thr) {
+                throw new RuntimeException(thr);
+            }
+        }
+    }
+
+    // Moonrise replaces the vanilla code that Architectury's mixins fire these events from, so fire them here instead.
+    // Each handle is null without Architectury.
+    private static final class ArchitecturyCompat {
+        private static final boolean LOADED = FabricLoader.getInstance().isModLoaded("architectury");
+
+        private static final MethodHandles.Lookup LOOKUP = MethodHandles.publicLookup();
+
+        // (Level, Explosion, List<Entity>) -> ExplosionEvent.DETONATE.invoker().explode(...)
+        static final MethodHandle DETONATE = find(
+            "ExplosionEvent", "DETONATE", "Detonate", "explode", void.class, Level.class, Explosion.class, List.class
+        );
+        // (ChunkAccess, ServerLevel, CompoundTag) -> ChunkEvent.SAVE_DATA.invoker().save(...)
+        static final MethodHandle SAVE_DATA = find(
+            "ChunkEvent", "SAVE_DATA", "SaveData", "save", void.class, ChunkAccess.class, ServerLevel.class, CompoundTag.class
+        );
+        // (Entity, Level) -> !EntityEvent.ADD.invoker().add(...).isFalse(), i.e. whether the entity may be added
+        static final MethodHandle ENTITY_ADD = entityAdd();
+
+        private static Class<?> architecturyClass(final String name) throws ClassNotFoundException {
+            return Class.forName("dev.architectury.event." + name, false, FabricHooks.class.getClassLoader());
+        }
+
+        private static MethodHandle find(final String owner, final String field, final String listener, final String method,
+                                         final Class<?> returnType, final Class<?>... params) {
+            if (!LOADED) {
+                return null;
+            }
+            try {
+                final Class<?> listenerClass = architecturyClass("events.common." + owner + "$" + listener);
+                final Object event = Class.forName("dev.architectury.event.events.common." + owner, true, FabricHooks.class.getClassLoader())
+                    .getField(field).get(null);
+
+                final MethodHandle invoker = LOOKUP.findVirtual(architecturyClass("Event"), "invoker", MethodType.methodType(Object.class))
+                    .bindTo(event)
+                    .asType(MethodType.methodType(listenerClass));
+                final MethodHandle call = LOOKUP.findVirtual(listenerClass, method, MethodType.methodType(returnType, params));
+                return MethodHandles.collectArguments(call, 0, invoker);
+            } catch (final ReflectiveOperationException ex) {
+                throw new IllegalStateException("Failed to hook Architectury " + owner + "." + field, ex);
+            }
+        }
+
+        private static MethodHandle entityAdd() {
+            if (!LOADED) {
+                return null;
+            }
+            try {
+                final Class<?> eventResult = architecturyClass("EventResult");
+                final MethodHandle add = find("EntityEvent", "ADD", "Add", "add", eventResult, Entity.class, Level.class);
+                final MethodHandle allowed = MethodHandles.filterReturnValue(
+                    LOOKUP.findVirtual(eventResult, "isFalse", MethodType.methodType(boolean.class)),
+                    MethodHandles.lookup().findStatic(ArchitecturyCompat.class, "not", MethodType.methodType(boolean.class, boolean.class))
+                );
+                return MethodHandles.filterReturnValue(add, allowed);
+            } catch (final ReflectiveOperationException ex) {
+                throw new IllegalStateException("Failed to hook Architectury EntityEvent.ADD", ex);
+            }
+        }
+
+        private static boolean not(final boolean value) {
+            return !value;
+        }
     }
 
     @Override
@@ -121,7 +197,15 @@ public final class FabricHooks implements PlatformHooks {
 
     @Override
     public void chunkSyncSave(final ServerLevel world, final ChunkAccess chunk, final CompoundTag data) {
-
+        if (ArchitecturyCompat.SAVE_DATA != null) {
+            try {
+                ArchitecturyCompat.SAVE_DATA.invokeExact(chunk, world, data);
+            } catch (final RuntimeException | Error ex) {
+                throw ex;
+            } catch (final Throwable thr) {
+                throw new RuntimeException(thr);
+            }
+        }
     }
 
     @Override
@@ -153,6 +237,15 @@ public final class FabricHooks implements PlatformHooks {
 
     @Override
     public boolean screenEntity(final ServerLevel world, final Entity entity, final boolean fromDisk, final boolean event) {
+        if (ArchitecturyCompat.ENTITY_ADD != null) {
+            try {
+                return (boolean)ArchitecturyCompat.ENTITY_ADD.invokeExact(entity, (Level)world);
+            } catch (final RuntimeException | Error ex) {
+                throw ex;
+            } catch (final Throwable thr) {
+                throw new RuntimeException(thr);
+            }
+        }
         return true;
     }
 

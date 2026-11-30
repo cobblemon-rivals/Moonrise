@@ -153,7 +153,8 @@ abstract class ServerLevelMixin extends Level implements ChunkSystemServerLevel,
                       ResourceKey<Level> resourceKey, LevelStem levelStem, ChunkProgressListener chunkProgressListener,
                       boolean bl, long l, List<CustomSpawner> list, boolean bl2, RandomSequences randomSequences,
                       CallbackInfo ci) {
-        this.entityManager = null;
+        // keep entityManager non-null, architectury needs it (it is made inert by PersistentEntitySectionManagerMixin)
+        //this.entityManager = null;
 
         this.moonrise$setEntityLookup(new ServerEntityLookup((ServerLevel)(Object)this, ((ServerLevel)(Object)this).new EntityCallbacks()));
         this.chunkTaskScheduler = new ChunkTaskScheduler((ServerLevel)(Object)this);

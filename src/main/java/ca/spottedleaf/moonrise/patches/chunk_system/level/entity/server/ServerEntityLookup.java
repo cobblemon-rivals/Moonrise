@@ -1,7 +1,6 @@
 package ca.spottedleaf.moonrise.patches.chunk_system.level.entity.server;
 
 import ca.spottedleaf.moonrise.common.PlatformHooks;
-import ca.spottedleaf.moonrise.common.list.ReferenceList;
 import ca.spottedleaf.moonrise.common.util.CoordinateUtils;
 import ca.spottedleaf.moonrise.common.util.TickThread;
 import ca.spottedleaf.moonrise.common.util.ChunkSystem;
@@ -15,10 +14,7 @@ import net.minecraft.world.level.entity.LevelCallback;
 
 public final class ServerEntityLookup extends EntityLookup {
 
-    private static final Entity[] EMPTY_ENTITY_ARRAY = new Entity[0];
-
     private final ServerLevel serverWorld;
-    public final ReferenceList<Entity> trackerEntities = new ReferenceList<>(EMPTY_ENTITY_ARRAY); // Moonrise - entity tracker
 
     public ServerEntityLookup(final ServerLevel world, final LevelCallback<Entity> worldCallback) {
         super(world, worldCallback);
@@ -87,16 +83,12 @@ public final class ServerEntityLookup extends EntityLookup {
 
     @Override
     protected void entityStartLoaded(final Entity entity) {
-        // Moonrise start - entity tracker
-        this.trackerEntities.add(entity);
-        // Moonrise end - entity tracker
+
     }
 
     @Override
     protected void entityEndLoaded(final Entity entity) {
-        // Moonrise start - entity tracker
-        this.trackerEntities.remove(entity);
-        // Moonrise end - entity tracker
+
     }
 
     @Override
