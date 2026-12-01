@@ -173,6 +173,13 @@ abstract class EntityMixin implements ChunkSystemEntity {
     )
     private void checkCanRemove(final CallbackInfo ci) {
         if (!((ChunkSystemLevel)this.level).moonrise$getEntityLookup().canRemoveEntity((Entity)(Object)this)) {
+            // Rivals: a re-entrant remove() on an entity whose removal is already in progress (e.g. Cobblemon's
+            // PokemonEntity.onStoppedTrackingBy calling remove() from inside the outer removal's tracker teardown)
+            // is redundant - the outer removal completes on its own. Drop it silently instead of warning.
+            if (this.removalReason != null) {
+                ci.cancel();
+                return;
+            }
             LOGGER.warn("Entity " + this + " is currently prevented from being removed from the world since it is processing section status updates", new Throwable());
             ci.cancel();
             return;
